@@ -1,0 +1,15 @@
+.venv/
+tests/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+.idea/
+.tools/
+
+allure-results/
+allure-report/
+
+.env
+*.log
+Thumbs.db
