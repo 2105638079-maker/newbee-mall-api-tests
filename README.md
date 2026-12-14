@@ -1,5 +1,7 @@
 # 新蜂商城 API 自动化测试
 
+[![API Tests](https://github.com/2105638079-maker/newbee-mall-api-tests/actions/workflows/api-tests.yml/badge.svg)](https://github.com/2105638079-maker/newbee-mall-api-tests/actions/workflows/api-tests.yml)
+
 ## 项目简介
 
 基于 Python + pytest + requests 对新蜂商城后端接口进行自动化测试，
@@ -24,6 +26,10 @@
 - 订单创建、查询、取消
 - 未登录和无效 token 鉴权校验
 - 商品不存在、数量上下限等异常场景
+
+## 持续集成
+
+GitHub Actions 会自动完成数据库初始化、后端构建与启动、pytest 测试以及 Allure 报告上传。最近一次 CI 运行已通过。
 
 ## 项目结构
 
