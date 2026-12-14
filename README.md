@@ -31,6 +31,8 @@
 
 GitHub Actions 会自动完成数据库初始化、后端构建与启动、pytest 测试以及 Allure 报告上传。最近一次 CI 运行已通过。
 
+[![GitHub Actions 测试流水线](docs/images/github-actions-success.png)](https://github.com/2105638079-maker/newbee-mall-api-tests/actions/runs/49187285440)
+
 ## 项目结构
 
 ```text
