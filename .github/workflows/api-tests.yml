@@ -64,6 +64,13 @@ jobs:
             https://github.com/newbee-ltd/newbee-mall-api.git \
             "$RUNNER_TEMP/newbee-mall-api"
 
+      - name: Prepare database schema
+        run: |
+          # The upstream dump footer restores @OLD_* values that are not defined
+          # when the SQL file is imported directly, so omit those reset lines.
+          SCHEMA="$RUNNER_TEMP/newbee-mall-api/src/main/resources/newbee_mall_db_v2_schema.sql"
+          grep -v '@OLD_' "$SCHEMA" > "$RUNNER_TEMP/newbee_mall_schema.sql"
+
       - name: Import database schema
         run: |
           mysql \
@@ -71,7 +78,7 @@ jobs:
             -uroot \
             -p"$MYSQL_ROOT_PASSWORD" \
             newbee_mall_db_v2 \
-            < "$RUNNER_TEMP/newbee-mall-api/src/main/resources/newbee_mall_db_v2_schema.sql"
+            < "$RUNNER_TEMP/newbee_mall_schema.sql"
 
       - name: Build backend
         working-directory: ${{ runner.temp }}/newbee-mall-api
