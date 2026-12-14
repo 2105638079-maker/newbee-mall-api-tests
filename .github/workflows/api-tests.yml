@@ -32,6 +32,9 @@ jobs:
       NEWBEE_LOGIN_NAME: "13700002703"
       NEWBEE_PASSWORD_MD5: e10adc3949ba59abbe56e057f20f883e
       MYSQL_ROOT_PASSWORD: "123456"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://127.0.0.1:3306/newbee_mall_db_v2?useUnicode=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&allowMultiQueries=true"
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: "123456"
 
     steps:
       - name: Checkout API test project
