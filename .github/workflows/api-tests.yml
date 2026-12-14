@@ -1,0 +1,170 @@
+name: API Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  api-tests:
+    name: Run API tests and publish Allure report
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: "123456"
+          MYSQL_DATABASE: newbee_mall_db_v2
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -p123456"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      NEWBEE_BASE_URL: http://127.0.0.1:28019
+      NEWBEE_LOGIN_NAME: "13700002703"
+      NEWBEE_PASSWORD_MD5: e10adc3949ba59abbe56e057f20f883e
+      MYSQL_ROOT_PASSWORD: "123456"
+
+    steps:
+      - name: Checkout API test project
+        uses: actions/checkout@v4
+
+      - name: Set up Java 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+          cache: maven
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install MySQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y default-mysql-client
+
+      - name: Clone backend under test
+        run: |
+          git clone --depth 1 \
+            https://github.com/newbee-ltd/newbee-mall-api.git \
+            "$RUNNER_TEMP/newbee-mall-api"
+
+      - name: Import database schema
+        run: |
+          mysql \
+            -h 127.0.0.1 \
+            -uroot \
+            -p"$MYSQL_ROOT_PASSWORD" \
+            newbee_mall_db_v2 \
+            < "$RUNNER_TEMP/newbee-mall-api/src/main/resources/newbee_mall_db_v2_schema.sql"
+
+      - name: Build backend
+        working-directory: ${{ runner.temp }}/newbee-mall-api
+        run: mvn -B -DskipTests package
+
+      - name: Start backend
+        working-directory: ${{ runner.temp }}/newbee-mall-api
+        run: |
+          nohup java -jar target/newbee-mall-api-3.0.0-SNAPSHOT.jar \
+            --spring.mvc.pathmatch.matching-strategy=ant_path_matcher \
+            > "$RUNNER_TEMP/backend.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/backend.pid"
+
+      - name: Wait for backend
+        run: |
+          for attempt in {1..60}; do
+            if curl --silent --show-error --max-time 2 \
+              --output /dev/null \
+              http://127.0.0.1:28019/; then
+              echo "Backend is ready."
+              exit 0
+            fi
+            echo "Waiting for backend ($attempt/60)..."
+            sleep 2
+          done
+
+          echo "Backend did not become ready."
+          cat "$RUNNER_TEMP/backend.log"
+          exit 1
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Run pytest
+        id: tests
+        continue-on-error: true
+        run: |
+          python -m pytest \
+            --alluredir=allure-results \
+            --clean-alluredir
+
+      - name: Download Allure CLI
+        if: always()
+        run: |
+          curl --fail --location \
+            --output "$RUNNER_TEMP/allure.zip" \
+            https://github.com/allure-framework/allure2/releases/download/2.46.2/allure-2.46.2.zip
+          unzip -q "$RUNNER_TEMP/allure.zip" -d "$RUNNER_TEMP/allure"
+
+      - name: Generate Allure report
+        if: always()
+        run: |
+          if [ -d allure-results ]; then
+            "$RUNNER_TEMP/allure/allure-2.46.2/bin/allure" generate \
+              allure-results \
+              --output allure-report \
+              --clean
+          else
+            mkdir -p allure-report
+            printf '%s\n' \
+              '<html><body><h1>No Allure results generated</h1></body></html>' \
+              > allure-report/index.html
+          fi
+
+      - name: Upload Allure report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report
+          if-no-files-found: warn
+
+      - name: Upload Allure raw results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results
+          path: allure-results
+          if-no-files-found: warn
+
+      - name: Print backend log
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/backend.log" ]; then
+            cat "$RUNNER_TEMP/backend.log"
+          fi
+
+      - name: Stop backend
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/backend.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/backend.pid")" 2>/dev/null || true
+          fi
+
+      - name: Fail job when tests failed
+        if: steps.tests.outcome == 'failure'
+        run: exit 1
