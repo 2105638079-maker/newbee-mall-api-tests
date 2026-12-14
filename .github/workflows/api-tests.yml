@@ -18,6 +18,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: "123456"
+          MYSQL_ROOT_HOST: "%"
           MYSQL_DATABASE: newbee_mall_db_v2
         ports:
           - 3306:3306
